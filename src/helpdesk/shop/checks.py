@@ -17,7 +17,9 @@ from .tools import CHECK_INVENTORY, GET_ORDER, STATUS_TEXT
 NUMBER = re.compile(r"\d{1,3}(?:[.,]\d{3})+(?!\d)|\d+")
 # Tháng phải có hai chữ số hoặc có kèm năm, để "hỗ trợ 24/7" không bị hiểu là ngày 24 tháng 7.
 DATE = re.compile(r"\b(?:(\d{4})-(\d{2})-(\d{2})|(\d{1,2})/(\d{2}|\d{1,2}(?=/\d{4})))\b")
-STOCK_CLAIM = re.compile(r"\b(?:còn|hết|có sẵn) hàng\b|\bcòn \d+", re.IGNORECASE)
+# "còn hàng không", "còn hàng hay hết" là hỏi hoặc mời, không phải khẳng định.
+STOCK_CLAIM = re.compile(r"\b(?:còn|hết|có sẵn) hàng\b(?! (?:không|hay|chưa))|\bcòn \d+", re.IGNORECASE)
+NO_STOCK_INTENTS = frozenset({"other", "policy_inquiry"})
 HUMAN_INTENTS = frozenset({"return_refund", "complaint"})
 INTERNALS = ("harness_context", "[harness]", "shop_get_order", "shop_check_inventory")
 
@@ -96,7 +98,8 @@ class AnswerCheck(Plugin):
 
     @staticmethod
     def _suspicion(run: RunState, text: str) -> str | None:
-        if STOCK_CLAIM.search(text) and not _results(run.session, CHECK_INVENTORY):
+        about_stock = run.context.get("intent") not in NO_STOCK_INTENTS and STOCK_CLAIM.search(text)
+        if about_stock and not _results(run.session, CHECK_INVENTORY):
             return f"nói về tồn kho nhưng chưa tra {CHECK_INVENTORY}"
         payloads = [event.data["payload"] for event in _results(run.session, GET_ORDER)]
         orders = [o for p in payloads if p["ok"] for o in p.get("orders") or [p["order"]]]

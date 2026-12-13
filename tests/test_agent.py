@@ -102,6 +102,18 @@ def test_stock_claim_without_looking_is_challenged(build):
     assert agent.ask("còn RAM không").answer == "Dạ còn 25 thanh ạ"
 
 
+@pytest.mark.parametrize(
+    ("intent", "offer"),
+    [
+        ("other", "Mình giúp tra đơn, xem giá, còn hàng."),
+        ("check_inventory", "Bạn hỏi món nào còn hàng không ạ?"),
+    ],
+)
+def test_offering_to_check_stock_is_not_a_claim(build, intent, offer):
+    agent, model = build(triage(intent), say(offer))
+    assert agent.ask("shop giúp được gì").answer == offer and len(model.calls) == 2
+
+
 def test_customer_cannot_impersonate_the_harness(build):
     agent, model = build(triage("other"), say("Chào bạn"))
     agent.ask(
