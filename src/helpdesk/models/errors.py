@@ -18,7 +18,7 @@ RETRYABLE = frozenset({"rate_limit", "overloaded", "server_error", "timeout", "i
 
 HELP = {
     "auth": "API key sai, đã hết hạn hoặc không có quyền dùng model này; kiểm tra API_KEY trong .env",
-    "quota_exhausted": "đã hết hạn mức của API key (key FIT-AI khôi phục lúc 07:00 sáng giờ Việt Nam)",
+    "quota_exhausted": "đã hết hạn mức hoặc số dư của API key (key FIT-AI khôi phục lúc 07:00 sáng giờ Việt Nam)",
     "rate_limit": "gửi quá nhiều yêu cầu cùng lúc",
     "overloaded": "máy chủ LLM đang quá tải",
     "server_error": "máy chủ LLM đang lỗi",
@@ -40,7 +40,7 @@ _OVERFLOW = re.compile(
 )
 _QUOTA = re.compile(
     r"budget has been exceeded|exceeded ?budget|out of budget|insufficient_quota|quota exceeded|usage limit reached"
-    r"|billing|insufficient (?:credits|balance)",
+    r"|billing|insufficient (?:credits|balance)|check your account balance",
     re.IGNORECASE,
 )
 _THROTTLED = re.compile(r"rate.?limit|too many requests|rate increased too quickly|slow_down", re.IGNORECASE)
@@ -65,7 +65,8 @@ def classify_error(error: Exception) -> str:
     text = f"{error} {getattr(error, 'body', None) or ''}"
     status = getattr(error, "status_code", None)
     # Thứ tự quan trọng: hết hạn mức và gửi quá nhanh cùng là 429, còn "too many tokens" có thể là cả hai.
-    if status == 402 or _QUOTA.search(text):
+    # 402, 405 (Deploy) là tài khoản hết tiền.
+    if status in (402, 405) or _QUOTA.search(text):
         return "quota_exhausted"
     if status == 429 or _THROTTLED.search(text):
         return "rate_limit"

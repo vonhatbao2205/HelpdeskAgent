@@ -77,6 +77,12 @@ def test_unusable_answers_are_retried(agent):
     assert result.answer == "đầy đủ" and result.steps == 4
 
 
+@pytest.mark.parametrize("garbage", ["hỗ tr<|endoftext|>", "hỗ tr<unk> tư vấn", "hỗ tr\ufffd"])
+def test_garbled_answers_are_rewritten(agent, garbage):
+    result, _, _ = agent([say(garbage), say("sẵn sàng hỗ trợ")])
+    assert result.answer == "sẵn sàng hỗ trợ"
+
+
 def test_model_failure_is_a_stop_not_a_crash(agent):
     result, _, session = agent([call(order("NG1001")), ModelError("server_error", "502")])
     assert (result.stop.reason, result.stop.code) == (StopReason.STUCK, "model_server_error")

@@ -60,8 +60,8 @@ cp .env.example .env            # rồi điền API_KEY
 Trong lúc chat: nhắn thêm khi Agent đang trả lời thì Agent đọc luôn ở bước kế tiếp; Ctrl-C chỉ dừng câu đang trả lời;
 `/undo`, `/retry`, `/fork`, `/compact` để sửa, hỏi lại, tách nhánh và nén hội thoại.
 
-Mặc định dùng `Qwen-27B` qua gateway FIT-AI. Đổi endpoint, đổi model hoặc khai model dự phòng trong `.env`, xem
-[`.env.example`](.env.example).
+Có sẵn hai nhà cung cấp LLM: `deploy` (DeepSeek-V4.1-Flash) và `fitai` (Qwen-27B của lớp). Có key nào thì dùng nhà
+cung cấp đó; chọn rõ, khai dự phòng hoặc dùng endpoint khác bằng `HELPDESK_PROVIDER`, xem [`.env.example`](.env.example).
 
 ## Kiến trúc
 

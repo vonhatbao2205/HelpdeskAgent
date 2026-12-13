@@ -12,6 +12,7 @@ from __future__ import annotations
 import json
 import logging
 import queue
+import re
 import time
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import asdict, dataclass
@@ -29,6 +30,9 @@ from .types import ModelReply, ToolCall, Usage
 log = logging.getLogger(__name__)
 
 T = TypeVar("T")
+
+# Token đặc biệt hoặc byte hỏng lọt vào văn bản: lỗi sinh chữ của model, không bao giờ là nội dung thật.
+GARBLED = re.compile(r"<\|[^|<>]{1,40}\|>|<unk>|</?s>|\ufffd")
 
 # Nhận trạng thái và lý do dừng, trả câu gửi cho khách (theo run_error_handlers của OpenAI Agents SDK).
 Finalizer = Callable[[RunState, Stop], str]
@@ -234,6 +238,8 @@ class AgentLoop:
             return Retry("Câu trả lời bị cắt vì quá dài. Viết lại ngắn gọn hơn.")
         if reply.finish_reason == "tool_calls":
             return Retry("Bạn báo sẽ gọi Tool nhưng không kèm lời gọi nào. Gọi lại, hoặc trả lời khách.")
+        if GARBLED.search(reply.text):
+            return Retry("Câu trả lời vừa rồi bị lỗi ký tự. Viết lại toàn bộ câu trả lời.")
         if not reply.text:
             return Retry("Bạn chưa trả lời gì. Gọi Tool hoặc trả lời khách dựa trên kết quả ở trên.")
         verdict = _first(plugin.on_final(run, reply.text) for plugin in self._plugins)

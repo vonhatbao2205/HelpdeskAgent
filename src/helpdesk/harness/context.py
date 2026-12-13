@@ -38,6 +38,8 @@ class ContextManager(Plugin):
 
     threshold_ratio: float = 0.8
     retain_ratio: float = 0.16
+    max_history_tokens: int | None = None  # trần tuyệt đối, khi không muốn dùng hết context window
+    retain_tokens: int | None = None  # thay cho retain_ratio
     headroom: int = 4_000
     prune_chars: int = 600
     keep_tool_results: int = 4
@@ -51,7 +53,8 @@ class ContextManager(Plugin):
         self.prune(run)
         if self.measure(run) >= self._threshold(run):
             self._condensed = True  # mỗi lượt tự nén tối đa một lần, vì mỗi lần tốn một lời gọi model
-            self.compact(run, retain_tokens=int(run.model.info.context_window * self.retain_ratio))
+            retain = self.retain_tokens or int(run.model.info.context_window * self.retain_ratio)
+            self.compact(run, retain_tokens=retain)
 
     def on_model_error(self, run: RunState, error: ModelError) -> bool:
         """Ước lượng thiếu nên server vẫn báo tràn: nén hết các lượt cũ rồi gọi lại.
@@ -105,7 +108,7 @@ class ContextManager(Plugin):
     def _threshold(self, run: RunState) -> int:
         info = run.model.info
         room = info.context_window - info.max_output_tokens - self.headroom
-        return int(min(info.context_window * self.threshold_ratio, room))
+        return int(min(info.context_window * self.threshold_ratio, room, self.max_history_tokens or room))
 
     @staticmethod
     def _compactable(entries: list[Entry], retain_tokens: int) -> list[Entry]:

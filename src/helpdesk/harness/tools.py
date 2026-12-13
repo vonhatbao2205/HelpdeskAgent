@@ -29,7 +29,7 @@ from typing import Any
 
 from pydantic import BaseModel, ValidationError
 
-from .abort import POLL_SECONDS, AbortSignal
+from .abort import POLL_SECONDS, Aborted, AbortSignal
 from .text import truncate_middle
 from .types import ToolCall
 
@@ -286,6 +286,8 @@ class _Running:
                 return self._timed({"ok": True, **value.model_dump(mode="json", exclude_none=True)})
             except ToolError as error:
                 return self._timed(failure(error.error, error.hint).payload)
+            except Aborted:
+                return self._abandoned("aborted", "Người dùng đã dừng")  # Tool tự dừng theo tín hiệu ngắt
             except TransientToolError as error:
                 log.warning("Tool %s lỗi tạm thời (lần %d/%d): %s", self._tool.name, attempt, attempts, error)
                 if attempt < attempts:

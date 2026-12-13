@@ -222,8 +222,13 @@ class OpenAICompatModel:
         return ModelReply(reply.text, reply.tool_calls, reply.finish_reason, usage, reply.model)
 
     def _priced(self, input_tokens: int, output_tokens: int, cached_tokens: int = 0) -> Usage:
-        cost = (input_tokens * self.info.input_price + output_tokens * self.info.output_price) / 1_000_000
-        return Usage(1, input_tokens, cached_tokens, output_tokens, cost)
+        info = self.info
+        cached_price = info.input_price if info.cached_price is None else info.cached_price
+        fresh_tokens = input_tokens - cached_tokens
+        cost = (
+            fresh_tokens * info.input_price + cached_tokens * cached_price + output_tokens * info.output_price
+        )
+        return Usage(1, input_tokens, cached_tokens, output_tokens, cost / 1_000_000)
 
 
 class _IncompleteStream(Exception):

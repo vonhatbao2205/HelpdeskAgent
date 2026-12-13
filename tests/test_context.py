@@ -56,6 +56,14 @@ def test_long_conversation_never_exceeds_the_window(chat):
     assert len(summaries) == 1, "bản tóm tắt cũ phải được gộp, không chồng lên nhau"
 
 
+def test_absolute_cap_applies_however_large_the_window_is(chat):
+    model = Summarizer(window=1_000_000)
+    loop, session, context = chat(model, max_history_tokens=3_000, retain_tokens=800)
+    for number in range(12):
+        loop.run(session, f"câu {number} " + LONG)
+    assert compactions(session) and context.measure(loop.new_run(session)) < 4_000
+
+
 def test_summary_request_reuses_the_prefix_and_forbids_tools(chat):
     model = Summarizer()
     loop, session, context = chat(model)

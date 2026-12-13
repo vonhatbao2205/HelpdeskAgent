@@ -8,7 +8,7 @@ import pytest
 from conftest import sse
 from helpdesk.harness.abort import Aborted, AbortSignal
 from helpdesk.harness.types import Message, ToolCall
-from helpdesk.models import FallbackModel, ModelError, ModelInfo, ScriptedModel
+from helpdesk.models import FallbackModel, ModelError, ModelInfo, OpenAICompatModel, ScriptedModel
 from helpdesk.models.errors import classify_error, jittered_backoff, retry_after
 from helpdesk.models.openai_compat import render_messages
 from helpdesk.models.repetition import is_runaway
@@ -32,6 +32,12 @@ def test_stream_is_assembled_and_priced(client, llm):
     assert (reply.usage.input_tokens, reply.usage.output_tokens) == (50, 10)
     assert reply.usage.cost_usd == pytest.approx((50 * 0.40 + 10 * 1.00) / 1e6)
     assert llm.requests[0]["stream"] is True and llm.requests[0]["max_tokens"] == 4_000
+
+
+def test_cached_tokens_use_the_cached_price():
+    info = ModelInfo("m", input_price=0.10, output_price=0.35, cached_price=0.003)
+    model = OpenAICompatModel(info, api_key="k", base_url="http://x")
+    assert model._priced(1_000_000, 0, cached_tokens=900_000).cost_usd == pytest.approx(0.01 + 0.0027)
 
 
 def test_tool_call_fragments_are_joined(client):
@@ -81,6 +87,7 @@ def test_cut_stream_is_retried(client, llm):
         (401, "bad key", "auth"),
         (429, "Budget has been exceeded! Current cost: 2.0", "quota_exhausted"),
         (400, "strange", "bad_request"),
+        (405, "Your Organization is currently paused. Please check your account balance", "quota_exhausted"),
         (400, "Input length (70000) exceeds model's maximum context length (65536).", "context_overflow"),
         (403, "key not allowed to access model Qwen-27B-Long", "model_not_found"),
     ],

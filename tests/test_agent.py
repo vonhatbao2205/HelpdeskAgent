@@ -5,7 +5,7 @@ import pytest
 
 from helpdesk.agent import HelpdeskAgent
 from helpdesk.cli import SAMPLES, run_samples
-from helpdesk.config import KNOWN_MODELS, default_budget, default_context
+from helpdesk.config import PROVIDERS, default_budget, default_context
 from helpdesk.harness.plugin import StopReason
 from helpdesk.models import ModelError, ScriptedModel
 from helpdesk.models.scripted import call, say
@@ -224,11 +224,12 @@ def test_budget_stop_returns_partial_facts(build):
     assert "đang giao" in result.answer and "15/12/2026" in result.answer and "HO-" in result.answer
 
 
-def test_history_is_condensed_before_it_can_eat_the_turn_budget():
+@pytest.mark.parametrize("provider", PROVIDERS.values(), ids=PROVIDERS)
+def test_history_is_condensed_before_it_can_eat_the_turn_budget(provider):
     """Lịch sử ngay dưới ngưỡng nén, gửi lại ở cả 8 bước, vẫn phải nằm trong ngân sách token và tiền."""
-    model, budget = KNOWN_MODELS["Qwen-27B"], default_budget()
-    worst = model.context_window * default_context().threshold_ratio * budget.max_steps
-    assert worst <= budget.max_tokens and worst * model.input_price / 1e6 <= budget.max_cost_usd
+    budget = default_budget()
+    worst = default_context().max_history_tokens * budget.max_steps
+    assert worst <= budget.max_tokens and worst * provider.info.input_price / 1e6 <= budget.max_cost_usd
 
 
 def test_dead_model_is_reported_honestly(build):

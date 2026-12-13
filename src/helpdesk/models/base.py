@@ -20,13 +20,14 @@ class ModelError(Exception):
 
 @dataclass(frozen=True)
 class ModelInfo:
-    """Giới hạn và giá của một model. Giá tính theo USD cho 1 triệu token."""
+    """Giới hạn và giá của một model. Giá tính theo USD cho 1 triệu token; `cached_price` None là không giảm giá."""
 
     name: str
     context_window: int = 64_000
     max_output_tokens: int = 4_000
     input_price: float = 0.0
     output_price: float = 0.0
+    cached_price: float | None = None
 
 
 @dataclass(frozen=True)

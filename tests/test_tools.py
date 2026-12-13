@@ -257,6 +257,14 @@ def test_abort_releases_a_running_tool_and_skips_the_rest():
     assert len(ran) == 1 and time.monotonic() - started < 1
 
 
+def test_tool_that_stops_itself_on_abort_is_not_a_crash(caplog):
+    def body(context):
+        context.signal.abort()
+        context.signal.check()
+
+    assert run(make_tool(body), "probe", {})["error"] == "aborted" and not caplog.records
+
+
 def peak_concurrency(size, **options):
     lock, running, peaks = threading.Lock(), [0], []
 
