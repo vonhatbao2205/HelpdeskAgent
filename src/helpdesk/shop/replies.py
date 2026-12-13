@@ -13,6 +13,7 @@ APOLOGY = {
     StopReason.LOOP: "Mình tra đi tra lại mà chưa ra thêm thông tin nên dừng ở đây.",
     StopReason.STUCK: "Hiện mình chưa tra cứu được đầy đủ cho bạn.",
     StopReason.NEEDS_HUMAN: "Mình chưa chắc chắn về câu trả lời nên không muốn báo sai cho bạn.",
+    StopReason.INTERRUPTED: "Đã dừng theo yêu cầu.",
 }
 
 
@@ -26,9 +27,9 @@ def day(iso: str) -> str:
 
 def _order_line(order: dict[str, Any]) -> str:
     line = f"Đơn {order['order_id']}: {order['status_text'].lower()}, tổng {vnd(order['total_vnd'])}"
-    if "delivered_on" in order:
+    if order.get("delivered_on"):
         return f"{line}, đã giao ngày {day(order['delivered_on'])}"
-    if "expected_delivery" in order:
+    if order.get("expected_delivery"):
         return f"{line}, dự kiến giao {day(order['expected_delivery'])}"
     return line
 

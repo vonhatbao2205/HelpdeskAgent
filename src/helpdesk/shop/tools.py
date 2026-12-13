@@ -1,22 +1,24 @@
 """Tính năng 2: hai Tool chỉ đọc, tra đơn hàng và tra tồn kho.
 
 Mô tả Tool là thứ duy nhất model nhìn thấy, nên mỗi docstring nói đủ: làm gì, khi nào không dùng, đầu ra.
+Kết quả khai bằng Pydantic: chỉ những field có trong model mới ra khỏi Tool, nên thông tin cá nhân không thể lọt
+ra do quên lọc.
 """
 
 from __future__ import annotations
 
-from typing import Any
+from datetime import date
 
 from pydantic import BaseModel, ConfigDict, Field
 
 from ..harness.tools import ToolError, ToolRegistry
 from .schemas import ORDER_ID, PHONE, OrderId, Phone
-from .store import Order, Product, ShopStore
+from .store import Order, OrderItem, OrderStatus, Product, ShopStore
 
 GET_ORDER = "shop_get_order"
 CHECK_INVENTORY = "shop_check_inventory"
 
-STATUS_TEXT = {
+STATUS_TEXT: dict[OrderStatus, str] = {
     "pending_confirmation": "Chờ xác nhận",
     "packing": "Đang đóng gói",
     "shipping": "Đang giao",
@@ -37,35 +39,77 @@ class GetOrderArgs(BaseModel):
     )
 
 
+class OrderView(BaseModel):
+    """Phần của đơn hàng mà Agent được thấy. Không có tên, số điện thoại người đặt."""
+
+    order_id: str
+    status: OrderStatus
+    status_text: str
+    placed_on: date
+    items: list[OrderItem]
+    total_vnd: int
+    payment: str
+    carrier: str | None
+    tracking_code: str | None
+    expected_delivery: date | None
+    delivered_on: date | None
+    note: str | None
+
+
+class GetOrderResult(BaseModel):
+    order: OrderView | None = None
+    orders: list[OrderView] | None = None
+    total_found: int | None = None
+
+
 class CheckInventoryArgs(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     query: str = Field(
         min_length=2,
+        max_length=100,
         description="Tên, dòng hoặc loại sản phẩm, càng ngắn càng tốt; hoặc mã SKU lấy từ đơn hàng",
         examples=["RTX 5070", "bàn phím cơ", "MOU-M5W"],
     )
     limit: int = Field(default=5, ge=1, le=10, description="Số sản phẩm tối đa trả về")
 
 
-def _order_view(order: Order) -> dict[str, Any]:
-    """Chỉ giữ field cần để trả lời khách. Tên và số điện thoại người đặt không đi vào context."""
-    view = order.model_dump(mode="json", exclude={"customer"}, exclude_none=True)
-    return {**view, "status_text": STATUS_TEXT[order.status], "payment": PAYMENT_TEXT[order.payment]}
+class ProductView(BaseModel):
+    sku: str
+    name: str
+    price_vnd: int
+    in_stock: bool
+    stock: int
+    restock_date: date | None
 
 
-def _product_view(product: Product) -> dict[str, Any]:
-    view = product.model_dump(mode="json", include={"sku", "name", "price_vnd", "stock", "restock_date"})
-    if product.stock:
-        del view["restock_date"]
-    return {**view, "in_stock": product.stock > 0}
+class CheckInventoryResult(BaseModel):
+    products: list[ProductView]
+    total_found: int
+    exact_match: bool
+
+
+def _order_view(order: Order) -> OrderView:
+    fields = order.model_dump(include=OrderView.model_fields.keys() - {"payment"})
+    return OrderView(**fields, status_text=STATUS_TEXT[order.status], payment=PAYMENT_TEXT[order.payment])
+
+
+def _product_view(product: Product) -> ProductView:
+    return ProductView(
+        sku=product.sku,
+        name=product.name,
+        price_vnd=product.price_vnd,
+        in_stock=product.stock > 0,
+        stock=product.stock,
+        restock_date=None if product.stock else product.restock_date,
+    )
 
 
 def build_registry(store: ShopStore) -> ToolRegistry:
     registry = ToolRegistry()
 
-    @registry.tool(GET_ORDER)
-    def get_order(args: GetOrderArgs) -> dict[str, Any]:
+    @registry.tool(GET_ORDER, max_calls_per_turn=6)
+    def get_order(args: GetOrderArgs) -> GetOrderResult:
         """Tra trạng thái, ngày giao, sản phẩm và tổng tiền của đơn đã đặt, theo mã đơn hoặc theo số điện
         thoại đặt hàng. Khách cho cả hai thì truyền cả hai để đối chiếu. KHÔNG dùng để hỏi sản phẩm còn hàng
         hay giá đang bán: dùng shop_check_inventory. Trả `order` khi có order_id, hoặc `orders` (tối đa 3 đơn
@@ -84,7 +128,7 @@ def build_registry(store: ShopStore) -> ToolRegistry:
                 raise ToolError(
                     "order_not_found", "Không có đơn nào với số này; hỏi khách số khác hoặc mã đơn"
                 )
-            return {"orders": [_order_view(o) for o in found[:MAX_ORDERS]], "total_found": len(found)}
+            return GetOrderResult(orders=[_order_view(o) for o in found[:MAX_ORDERS]], total_found=len(found))
         if not ORDER_ID.fullmatch(args.order_id):
             raise ToolError("invalid_order_id", "Mã đơn là NG + 4 chữ số, ví dụ NG1001; hỏi lại khách")
         order = store.orders.get(args.order_id)
@@ -96,10 +140,10 @@ def build_registry(store: ShopStore) -> ToolRegistry:
             raise ToolError(
                 "phone_mismatch", "Số điện thoại không khớp đơn; nhờ khách kiểm tra lại, không nói gì về đơn"
             )
-        return {"order": _order_view(order)}
+        return GetOrderResult(order=_order_view(order))
 
     @registry.tool(CHECK_INVENTORY)
-    def check_inventory(args: CheckInventoryArgs) -> dict[str, Any]:
+    def check_inventory(args: CheckInventoryArgs) -> CheckInventoryResult:
         """Tra tồn kho và giá đang bán của sản phẩm theo tên, loại hàng hoặc SKU. Dùng khi khách hỏi còn hàng
         không, giá bao nhiêu, có bán món nào đó không. KHÔNG dùng để tra đơn đã đặt: dùng shop_get_order.
         Trả `products` (tên, giá VND, số lượng tồn, ngày có hàng lại nếu đang hết). `exact_match` bằng false
@@ -112,7 +156,7 @@ def build_registry(store: ShopStore) -> ToolRegistry:
                 f"Không có món nào khớp. Các loại hàng đang bán: {categories}. Không thuộc các loại này "
                 "thì báo khách là shop không bán",
             )
-        products = [_product_view(product) for product in found[: args.limit]]
-        return {"products": products, "total_found": len(found), "exact_match": exact}
+        shown = [_product_view(product) for product in found[: args.limit]]
+        return CheckInventoryResult(products=shown, total_found=len(found), exact_match=exact)
 
     return registry

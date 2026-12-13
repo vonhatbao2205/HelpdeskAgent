@@ -1,74 +1,45 @@
 """Adapter cho mọi endpoint tương thích OpenAI (FIT-AI, OpenRouter, vLLM, Ollama...).
 
-Phân loại lỗi trước khi retry và backoff có jitter: port từ `agent/error_classifier.py` và
-`agent/retry_utils.py` của Hermes. Retry của SDK bị tắt để chỉ có đúng một nơi quyết định việc gọi lại.
+Luôn dùng streaming, kể cả khi không ai xem chữ chạy: nhờ vậy ngắt được giữa chừng, giới hạn được TỔNG thời gian
+và cắt được ngay khi model sinh lặp. Retry của SDK bị tắt để chỉ có một nơi quyết định việc gọi lại.
 """
 
 from __future__ import annotations
 
 import json
-import random
 import time
-from collections.abc import Callable, Sequence
+from collections.abc import Iterator, Sequence
 from typing import Any
 
 import openai
 
+from ..harness.abort import AbortSignal, iterate
+from ..harness.text import estimate_request, estimate_tokens
 from ..harness.types import Message, ModelReply, ToolCall, Usage
-from .base import ModelError
+from .base import Listener, ModelError, ModelEvent, ModelInfo
+from .errors import RETRYABLE, classify_error, explain, jittered_backoff, retry_after
+from .repetition import is_runaway
 
-RETRYABLE = frozenset({"rate_limit", "server_error", "timeout"})
-
-
-def classify_error(error: Exception) -> str:
-    """Gom lỗi của SDK về vài loại, mỗi loại có một cách xử lý khác nhau."""
-    # APITimeoutError là lớp con của APIConnectionError; cả hai đều đáng thử lại.
-    if isinstance(error, openai.APIConnectionError):
-        return "timeout"
-    if not isinstance(error, openai.APIStatusError):
-        return "unknown"
-    text = str(error).lower()
-    status = error.status_code
-    if status in (401, 403):
-        return "auth"
-    # 429 có hai nghĩa: gửi quá nhanh (chờ là được) và hết hạn mức ngày (chờ vài giây vô ích).
-    if "budget" in text or "quota" in text or status == 402:
-        return "quota_exhausted"
-    if status == 429:
-        return "rate_limit"
-    if status == 413 or (status == 400 and "context" in text and ("length" in text or "window" in text)):
-        return "context_overflow"
-    if status in (408, 409) or status >= 500:
-        return "server_error"
-    return "bad_request"
+REPETITION_CHECK_EVERY = 200  # ký tự
 
 
-ERROR_HELP = {
-    "auth": "API key sai hoặc đã hết hạn, kiểm tra API_KEY trong .env",
-    "quota_exhausted": "đã hết hạn mức trong ngày của API key (khôi phục lúc 07:00 giờ Việt Nam)",
-    "rate_limit": "gửi quá nhiều yêu cầu cùng lúc",
-    "server_error": "máy chủ LLM đang lỗi",
-    "timeout": "không kết nối được tới máy chủ LLM hoặc quá thời gian chờ",
-    "context_overflow": "hội thoại dài hơn context window của model",
-}
+def render_messages(messages: Sequence[Message]) -> list[dict[str, Any]]:
+    """Đổi Message nội bộ sang định dạng API; đây là chỗ duy nhất biết định dạng đó.
+
+    Hai message user liền nhau (khách nhắn thêm, bản tóm tắt sau khi nén) được gộp lại, vì một số chat template
+    bắt buộc user và assistant xen kẽ.
+    """
+    rendered: list[dict[str, Any]] = []
+    for message in messages:
+        item = _render(message)
+        if item["role"] == "user" and rendered and rendered[-1]["role"] == "user":
+            rendered[-1]["content"] += f"\n\n{item['content']}"
+        else:
+            rendered.append(item)
+    return rendered
 
 
-def jittered_backoff(attempt: int, *, base: float = 1.0, cap: float = 20.0) -> float:
-    """base·2^(attempt-1), chặn trên ở `cap`, cộng tối đa 50% ngẫu nhiên. `attempt` đếm từ 1."""
-    delay = min(base * 2 ** (attempt - 1), cap)
-    return delay + random.uniform(0, 0.5 * delay)
-
-
-def _retry_after(error: Exception) -> float | None:
-    response = getattr(error, "response", None)
-    try:
-        return max(0.0, float(response.headers["retry-after"]))
-    except (AttributeError, KeyError, ValueError):
-        return None
-
-
-def render_message(message: Message) -> dict[str, Any]:
-    """Đổi Message nội bộ sang định dạng API; đây là chỗ duy nhất biết định dạng đó."""
+def _render(message: Message) -> dict[str, Any]:
     if message.role == "tool":
         return {"role": "tool", "tool_call_id": message.tool_call_id, "content": message.content}
     if message.role == "assistant":
@@ -80,7 +51,7 @@ def render_message(message: Message) -> dict[str, Any]:
             ]
         return rendered
     if message.context:
-        # Phần động nằm ở cuối, cạnh tin nhắn mới: system prompt đứng yên nên vẫn trúng prompt cache.
+        # Phần động nằm cạnh tin nhắn mới ở cuối: system prompt đứng yên nên vẫn trúng prompt cache.
         facts = json.dumps(message.context, ensure_ascii=False)
         return {"role": "user", "content": f"<harness_context>{facts}</harness_context>\n{message.content}"}
     return {"role": "user", "content": message.content}
@@ -89,28 +60,24 @@ def render_message(message: Message) -> dict[str, Any]:
 class OpenAICompatModel:
     def __init__(
         self,
+        info: ModelInfo,
         *,
         api_key: str,
         base_url: str,
-        model: str,
-        long_model: str | None = None,
-        max_output_tokens: int = 4000,
         temperature: float = 0.0,
         request_timeout: float = 60.0,
         max_attempts: int = 4,
+        max_wait: float = 30.0,
         extra_body: dict[str, Any] | None = None,
-        client: Any = None,
-        sleep: Callable[[float], None] = time.sleep,
     ) -> None:
-        self.name = model
-        self._long_model = long_model
-        self._max_output_tokens = max_output_tokens
+        self.info = info
         self._temperature = temperature
         self._request_timeout = request_timeout
         self._max_attempts = max_attempts
+        self._max_wait = max_wait
         self._extra_body = extra_body
-        self._client = client or openai.OpenAI(api_key=api_key, base_url=base_url, max_retries=0)
-        self._sleep = sleep
+        self._client = openai.OpenAI(api_key=api_key, base_url=base_url, max_retries=0)
+        self._unsupported: set[str] = set()  # tham số server này đã từ chối
 
     def complete(
         self,
@@ -118,68 +85,146 @@ class OpenAICompatModel:
         messages: Sequence[Message],
         *,
         tools: Sequence[dict[str, Any]] = (),
+        allow_tools: bool = True,
         response_schema: dict[str, Any] | None = None,
         deadline: float | None = None,
+        signal: AbortSignal | None = None,
+        listener: Listener | None = None,
     ) -> ModelReply:
         request: dict[str, Any] = {
-            "model": self.name,
-            "messages": [{"role": "system", "content": system}, *map(render_message, messages)],
-            "max_tokens": self._max_output_tokens,
+            "model": self.info.name,
+            "messages": [{"role": "system", "content": system}, *render_messages(messages)],
+            "max_tokens": self.info.max_output_tokens,
             "temperature": self._temperature,
+            "stream_options": {"include_usage": True},
         }
         if tools:
             request["tools"] = list(tools)
+            request["tool_choice"] = "auto" if allow_tools else "none"
         if response_schema:
             request["response_format"] = {"type": "json_schema", "json_schema": response_schema}
         if self._extra_body:
             request["extra_body"] = self._extra_body
-        return self._parse(self._send(request, deadline))
 
-    def _send(self, request: dict[str, Any], deadline: float | None) -> Any:
+        signal = signal or AbortSignal()
+        notify = listener or (lambda event: None)
         attempt = 0
         while True:
             attempt += 1
-            remaining = float("inf") if deadline is None else deadline - time.monotonic()
-            if remaining <= 0:
-                raise ModelError("timeout", "hết ngân sách thời gian trước khi gọi được model")
+            signal.check()
+            for name in self._unsupported:
+                request.pop(name, None)
             try:
-                return self._client.chat.completions.create(
-                    **request, timeout=min(self._request_timeout, remaining)
-                )
-            except openai.APIError as error:
-                kind = classify_error(error)
-                if kind == "context_overflow" and self._long_model and request["model"] != self._long_model:
-                    request = {**request, "model": self._long_model}
+                reply = self._stream(request, deadline, signal, notify)
+            except (openai.APIError, TimeoutError, _IncompleteStream) as error:
+                if self._drop_rejected_parameter(error, request):
+                    attempt -= 1
                     continue
-                wait = _retry_after(error)
+                kind = "incomplete_stream" if isinstance(error, _IncompleteStream) else classify_error(error)
+                wait = retry_after(error)
                 wait = jittered_backoff(attempt) if wait is None else wait
                 out_of_time = deadline is not None and time.monotonic() + wait >= deadline
-                if kind not in RETRYABLE or attempt >= self._max_attempts or out_of_time:
-                    detail = ERROR_HELP.get(kind, str(error)[:300])
-                    raise ModelError(kind, f"{detail} (sau {attempt} lần gọi)") from error
-                self._sleep(wait)
+                if (
+                    kind not in RETRYABLE
+                    or attempt >= self._max_attempts
+                    or wait > self._max_wait
+                    or out_of_time
+                ):
+                    raise ModelError(kind, f"{explain(kind, error)} (sau {attempt} lần gọi)") from error
+                notify(ModelEvent("retry", {"attempt": attempt, "reason": kind, "wait_s": round(wait, 1)}))
+                signal.sleep(wait)
+                continue
+            if reply.usage.input_tokens:
+                return reply
+            return self._with_estimated_usage(reply, system, tools, messages)
 
-    @staticmethod
-    def _parse(response: Any) -> ModelReply:
-        if not response.choices:
-            raise ModelError("bad_response", "model trả về response không có choices")
-        choice = response.choices[0]
-        calls = tuple(
-            ToolCall(id=c.id, name=c.function.name, arguments=c.function.arguments or "{}")
-            for c in choice.message.tool_calls or ()
-            if c.type == "function"
-        )
-        usage = response.usage
-        details = getattr(usage, "prompt_tokens_details", None)
+    def _drop_rejected_parameter(self, error: Exception, request: dict[str, Any]) -> bool:
+        """Server không hỗ trợ một tham số tuỳ chọn thì bỏ tham số đó và nhớ cho các lần sau.
+
+        Mất `response_format` vẫn an toàn: bộ phân loại luôn tự kiểm JSON bằng Pydantic.
+        """
+        if getattr(error, "status_code", None) not in (400, 404, 422):
+            return False
+        text = f"{error} {getattr(error, 'body', None) or ''}".lower()
+        hints = {
+            "response_format": ("response_format", "json_schema", "guided", "structured output"),
+            "stream_options": ("stream_options",),
+        }
+        for name, words in hints.items():
+            if name in request and any(word in text for word in words):
+                self._unsupported.add(name)
+                return True
+        return False
+
+    def _stream(
+        self, request: dict[str, Any], deadline: float | None, signal: AbortSignal, notify
+    ) -> ModelReply:
+        limit = time.monotonic() + self._request_timeout if deadline is None else deadline
+
+        def chunks() -> Iterator[Any]:
+            timeout = max(0.1, min(self._request_timeout, limit - time.monotonic()))
+            with self._client.chat.completions.create(**request, stream=True, timeout=timeout) as stream:
+                yield from stream
+
+        text, checked = "", 0
+        calls: dict[int, dict[str, str]] = {}
+        finish_reason = usage = None
+        model = request["model"]
+        for chunk in iterate(chunks, signal=signal, deadline=limit):
+            model = chunk.model or model
+            usage = getattr(chunk, "usage", None) or usage
+            if not chunk.choices:
+                continue
+            choice = chunk.choices[0]
+            finish_reason = choice.finish_reason or finish_reason
+            for part in choice.delta.tool_calls or ():
+                slot = calls.setdefault(part.index, {"id": "", "name": "", "arguments": ""})
+                slot["id"] = part.id or slot["id"]
+                if part.function:
+                    slot["name"] += part.function.name or ""
+                    slot["arguments"] += part.function.arguments or ""
+            if choice.delta.content:
+                text += choice.delta.content
+                notify(ModelEvent("text", {"text": choice.delta.content}))
+                if len(text) - checked >= REPETITION_CHECK_EVERY:
+                    checked = len(text)
+                    if is_runaway(text):
+                        raise ModelError("repetition", explain("repetition", Exception()))
+        if finish_reason is None:
+            raise _IncompleteStream("stream kết thúc mà không có finish_reason")
+        if finish_reason == "content_filter":
+            raise ModelError("content_filter", explain("content_filter", Exception()))
         return ModelReply(
-            text=(choice.message.content or "").strip(),
-            tool_calls=calls,
-            finish_reason=choice.finish_reason or "stop",
-            usage=Usage(
-                requests=1,
-                input_tokens=getattr(usage, "prompt_tokens", 0) or 0,
-                cached_tokens=getattr(details, "cached_tokens", 0) or 0,
-                output_tokens=getattr(usage, "completion_tokens", 0) or 0,
+            text=text.strip(),
+            tool_calls=tuple(
+                ToolCall(
+                    id=slot["id"] or f"call_{index}", name=slot["name"], arguments=slot["arguments"] or "{}"
+                )
+                for index, slot in sorted(calls.items())
             ),
-            model=response.model or "",
+            finish_reason=finish_reason,
+            usage=self._usage(usage),
+            model=model,
         )
+
+    def _usage(self, raw: Any) -> Usage:
+        details = getattr(raw, "prompt_tokens_details", None)
+        return self._priced(
+            getattr(raw, "prompt_tokens", 0) or 0,
+            getattr(raw, "completion_tokens", 0) or 0,
+            getattr(details, "cached_tokens", 0) or 0,
+        )
+
+    def _with_estimated_usage(self, reply: ModelReply, system, tools, messages) -> ModelReply:
+        """Server không báo số token thì tự ước lượng; nếu để 0, ngân sách token và tiền sẽ mất tác dụng."""
+        written = estimate_tokens(reply.text + "".join(call.arguments for call in reply.tool_calls))
+        usage = self._priced(estimate_request(system, tools, messages), written)
+        return ModelReply(reply.text, reply.tool_calls, reply.finish_reason, usage, reply.model)
+
+    def _priced(self, input_tokens: int, output_tokens: int, cached_tokens: int = 0) -> Usage:
+        cost = (input_tokens * self.info.input_price + output_tokens * self.info.output_price) / 1_000_000
+        return Usage(1, input_tokens, cached_tokens, output_tokens, cost)
+
+
+class _IncompleteStream(Exception):
+    pass

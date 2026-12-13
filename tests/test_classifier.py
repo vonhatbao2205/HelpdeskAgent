@@ -44,7 +44,7 @@ def test_valid_reply_needs_one_attempt_and_sends_schema():
     model = ScriptedModel([reply(order_id="ng1001")])
     result = classify(model, "đơn ng1001 tới đâu rồi")
     assert (result.request.order_id, result.source, result.attempts) == ("NG1001", "model", 1)
-    assert model.calls[0]["schema"]["schema"]["required"] == ["intent", "order_id", "phone"]
+    assert model.calls[0]["response_schema"]["schema"]["required"] == ["intent", "order_id", "phone"]
 
 
 def test_code_fence_is_tolerated():
@@ -67,7 +67,7 @@ def test_hallucinated_ids_are_dropped():
 
 
 def test_order_id_from_earlier_turn_is_kept():
-    history = [Message("user", "đơn NG1001 tới đâu"), Message("assistant", "Đang giao ạ")]
+    history = [Message("user", "đơn NG1001 tới đâu", context={}), Message("assistant", "Đang giao ạ")]
     result = classify(ScriptedModel([reply(order_id="NG1001")]), "khi nào đơn đó tới", history)
     assert result.request.order_id == "NG1001"
 

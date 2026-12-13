@@ -11,11 +11,12 @@ Intent = Literal["track_order", "check_inventory", "return_refund", "policy_inqu
 
 ORDER_ID = re.compile(r"NG\d{4}")
 PHONE = re.compile(r"0\d{9}")
+_BLANK = frozenset({"", "null", "none", "n/a", "không có"})  # model hay viết null thành chữ
 
 
 def normalize_order_id(value: str | None) -> str | None:
     """'ng 1001', '#NG-1001', '1001' → 'NG1001'. Không nhận ra thì giữ nguyên để Tool báo lỗi kèm gợi ý."""
-    if value is None or not value.strip():
+    if value is None or value.strip().lower() in _BLANK:
         return None
     compact = re.sub(r"[\s#._-]", "", value).upper()
     return f"NG{compact}" if re.fullmatch(r"\d{4}", compact) else compact
@@ -23,10 +24,12 @@ def normalize_order_id(value: str | None) -> str | None:
 
 def normalize_phone(value: str | None) -> str | None:
     """'+84 900 000 101', '0900.000.101' → '0900000101'."""
-    if value is None or not value.strip():
+    if value is None or value.strip().lower() in _BLANK:
         return None
     digits = re.sub(r"\D", "", value)
-    return f"0{digits[2:]}" if len(digits) == 11 and digits.startswith("84") else digits
+    if len(digits) == 11 and digits.startswith("84"):
+        return f"0{digits[2:]}"
+    return digits or value.strip()
 
 
 OrderId = Annotated[str, AfterValidator(normalize_order_id)]

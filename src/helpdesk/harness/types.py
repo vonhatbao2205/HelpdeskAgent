@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import astuple, dataclass, field
 from typing import Any, Literal
 
 
@@ -29,6 +29,11 @@ class Message:
     tool_call_id: str | None = None
     context: dict[str, Any] | None = None
 
+    @property
+    def from_customer(self) -> bool:
+        """Phân biệt lời khách với câu harness nói (cũng mang role user): chỉ lời khách mới có `context`."""
+        return self.role == "user" and self.context is not None
+
 
 @dataclass(frozen=True)
 class Usage:
@@ -36,18 +41,17 @@ class Usage:
     input_tokens: int = 0
     cached_tokens: int = 0
     output_tokens: int = 0
+    cost_usd: float = 0.0
 
     @property
     def total_tokens(self) -> int:
         return self.input_tokens + self.output_tokens
 
     def __add__(self, other: Usage) -> Usage:
-        return Usage(
-            self.requests + other.requests,
-            self.input_tokens + other.input_tokens,
-            self.cached_tokens + other.cached_tokens,
-            self.output_tokens + other.output_tokens,
-        )
+        return Usage(*(a + b for a, b in zip(astuple(self), astuple(other), strict=True)))
+
+    def __sub__(self, other: Usage) -> Usage:
+        return Usage(*(a - b for a, b in zip(astuple(self), astuple(other), strict=True)))
 
 
 @dataclass(frozen=True)

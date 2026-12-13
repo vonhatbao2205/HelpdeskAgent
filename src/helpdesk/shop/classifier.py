@@ -13,6 +13,8 @@ from dataclasses import dataclass, field
 
 from pydantic import ValidationError
 
+from ..harness.abort import AbortSignal
+from ..harness.session import SUMMARY_PREAMBLE
 from ..harness.types import Message, Usage
 from ..models import ModelClient, ModelError
 from .schemas import ORDER_ID, PHONE, CustomerRequest
@@ -97,8 +99,14 @@ def classify(
     *,
     max_attempts: int = 3,
     deadline: float | None = None,
+    signal: AbortSignal | None = None,
 ) -> Classification:
-    dialog = [m for m in history if m.role != "tool" and m.content][-HISTORY_MESSAGES:]
+    # Câu nhắc của harness không phải lời khách; riêng bản tóm tắt thì giữ vì có mã đơn của các lượt đã nén.
+    dialog = [
+        m
+        for m in history
+        if m.content and (m.from_customer or m.role == "assistant" or m.content.startswith(SUMMARY_PREAMBLE))
+    ][-HISTORY_MESSAGES:]
     lines = [f"{'Khách' if m.role == 'user' else 'Shop'}: {m.content}" for m in dialog]
     prompt = "\n".join([*(["Hội thoại trước đó:", *lines, ""] if lines else []), "Tin nhắn mới nhất:", text])
     said = "\n".join([*(m.content for m in dialog if m.role == "user"), text])
@@ -107,7 +115,9 @@ def classify(
     usage, problems = Usage(), []
     for attempt in range(1, max_attempts + 1):
         try:
-            reply = model.complete(SYSTEM, messages, response_schema=response_schema(), deadline=deadline)
+            reply = model.complete(
+                SYSTEM, messages, response_schema=response_schema(), deadline=deadline, signal=signal
+            )
         except ModelError as error:
             problems.append(f"{error.kind}: {error}")
             return Classification(_rules(text), "rules", attempt, usage, problems, error)
