@@ -1,0 +1,206 @@
+[
+  {
+    "order_id": "NG1001",
+    "customer": {
+      "name": "Nguyễn Minh An",
+      "phone": "0900000101"
+    },
+    "status": "shipping",
+    "placed_on": "2026-12-10",
+    "items": [
+      {
+        "sku": "KB-K87-RED",
+        "name": "Bàn phím cơ Nexus K87 Red Switch",
+        "quantity": 1,
+        "unit_price_vnd": 1290000
+      },
+      {
+        "sku": "MOU-M5W",
+        "name": "Chuột không dây Nexus M5W",
+        "quantity": 1,
+        "unit_price_vnd": 890000
+      }
+    ],
+    "total_vnd": 2180000,
+    "payment": "paid",
+    "carrier": "Giao Nhanh 24",
+    "tracking_code": "GN24000101",
+    "expected_delivery": "2026-12-15",
+    "delivered_on": null,
+    "note": null
+  },
+  {
+    "order_id": "NG1002",
+    "customer": {
+      "name": "Trần Thu Bình",
+      "phone": "0900000102"
+    },
+    "status": "packing",
+    "placed_on": "2026-12-12",
+    "items": [
+      {
+        "sku": "GPU-5070-12G",
+        "name": "Card đồ hoạ Nexus RTX 5070 12GB",
+        "quantity": 1,
+        "unit_price_vnd": 18990000
+      }
+    ],
+    "total_vnd": 18990000,
+    "payment": "paid",
+    "carrier": null,
+    "tracking_code": null,
+    "expected_delivery": "2026-12-17",
+    "delivered_on": null,
+    "note": null
+  },
+  {
+    "order_id": "NG1003",
+    "customer": {
+      "name": "Lê Quốc Cường",
+      "phone": "0900000103"
+    },
+    "status": "delivered",
+    "placed_on": "2026-12-01",
+    "items": [
+      {
+        "sku": "MOU-M5W",
+        "name": "Chuột không dây Nexus M5W",
+        "quantity": 2,
+        "unit_price_vnd": 890000
+      }
+    ],
+    "total_vnd": 1780000,
+    "payment": "paid",
+    "carrier": "Giao Nhanh 24",
+    "tracking_code": "GN24000087",
+    "expected_delivery": "2026-12-05",
+    "delivered_on": "2026-12-04",
+    "note": null
+  },
+  {
+    "order_id": "NG1004",
+    "customer": {
+      "name": "Phạm Gia Dung",
+      "phone": "0900000104"
+    },
+    "status": "delivered",
+    "placed_on": "2026-12-03",
+    "items": [
+      {
+        "sku": "KB-K98W-BRN",
+        "name": "Bàn phím cơ không dây Nexus K98W Brown Switch",
+        "quantity": 1,
+        "unit_price_vnd": 1890000
+      }
+    ],
+    "total_vnd": 1890000,
+    "payment": "paid",
+    "carrier": "Bưu Chính Xanh",
+    "tracking_code": "BCX7700412",
+    "expected_delivery": "2026-12-08",
+    "delivered_on": "2026-12-07",
+    "note": null
+  },
+  {
+    "order_id": "NG1005",
+    "customer": {
+      "name": "Võ Hải Yến",
+      "phone": "0900000105"
+    },
+    "status": "pending_confirmation",
+    "placed_on": "2026-12-13",
+    "items": [
+      {
+        "sku": "LAP-G15-5060",
+        "name": "Laptop NexusBook G15 RTX 5060",
+        "quantity": 1,
+        "unit_price_vnd": 31990000
+      },
+      {
+        "sku": "MOU-M3",
+        "name": "Chuột có dây Nexus M3",
+        "quantity": 1,
+        "unit_price_vnd": 390000
+      }
+    ],
+    "total_vnd": 32380000,
+    "payment": "cash_on_delivery",
+    "carrier": null,
+    "tracking_code": null,
+    "expected_delivery": null,
+    "delivered_on": null,
+    "note": null
+  },
+  {
+    "order_id": "NG1006",
+    "customer": {
+      "name": "Đặng Hoàng Phúc",
+      "phone": "0900000106"
+    },
+    "status": "delivery_failed",
+    "placed_on": "2026-12-08",
+    "items": [
+      {
+        "sku": "MON-27Q-180",
+        "name": "Màn hình NexusView 27 inch QHD 180Hz",
+        "quantity": 1,
+        "unit_price_vnd": 6490000
+      }
+    ],
+    "total_vnd": 6490000,
+    "payment": "cash_on_delivery",
+    "carrier": "Bưu Chính Xanh",
+    "tracking_code": "BCX7700455",
+    "expected_delivery": "2026-12-12",
+    "delivered_on": null,
+    "note": "Đơn vị giao báo không liên lạc được khách ngày 2026-12-12, hẹn giao lại 2026-12-14"
+  },
+  {
+    "order_id": "NG1007",
+    "customer": {
+      "name": "Nguyễn Minh An",
+      "phone": "0900000101"
+    },
+    "status": "delivered",
+    "placed_on": "2026-11-02",
+    "items": [
+      {
+        "sku": "SSD-N4-1T",
+        "name": "SSD Nexus N4 NVMe 1TB",
+        "quantity": 1,
+        "unit_price_vnd": 2190000
+      }
+    ],
+    "total_vnd": 2190000,
+    "payment": "paid",
+    "carrier": "Giao Nhanh 24",
+    "tracking_code": "GN24000012",
+    "expected_delivery": "2026-11-06",
+    "delivered_on": "2026-11-05",
+    "note": null
+  },
+  {
+    "order_id": "NG1008",
+    "customer": {
+      "name": "Bùi Ngọc Giang",
+      "phone": "0900000108"
+    },
+    "status": "cancelled",
+    "placed_on": "2026-12-09",
+    "items": [
+      {
+        "sku": "HS-H7",
+        "name": "Tai nghe gaming Nexus H7 7.1",
+        "quantity": 1,
+        "unit_price_vnd": 1490000
+      }
+    ],
+    "total_vnd": 1490000,
+    "payment": "refunded",
+    "carrier": null,
+    "tracking_code": null,
+    "expected_delivery": null,
+    "delivered_on": null,
+    "note": "Khách huỷ ngày 2026-12-10 vì hết hàng, đã hoàn tiền"
+  }
+]

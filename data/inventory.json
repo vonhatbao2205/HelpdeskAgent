@@ -1,0 +1,165 @@
+[
+  {
+    "sku": "GPU-5070-12G",
+    "name": "Card đồ hoạ Nexus RTX 5070 12GB",
+    "category": "card đồ hoạ",
+    "price_vnd": 18990000,
+    "stock": 7,
+    "restock_date": null,
+    "tags": [
+      "vga",
+      "gpu"
+    ]
+  },
+  {
+    "sku": "GPU-5070TI-16G",
+    "name": "Card đồ hoạ Nexus RTX 5070 Ti 16GB",
+    "category": "card đồ hoạ",
+    "price_vnd": 26490000,
+    "stock": 0,
+    "restock_date": "2026-12-22",
+    "tags": [
+      "vga",
+      "gpu"
+    ]
+  },
+  {
+    "sku": "GPU-9070XT-16G",
+    "name": "Card đồ hoạ Nexus RX 9070 XT 16GB",
+    "category": "card đồ hoạ",
+    "price_vnd": 19990000,
+    "stock": 3,
+    "restock_date": null,
+    "tags": [
+      "vga",
+      "gpu"
+    ]
+  },
+  {
+    "sku": "CPU-9800X3D",
+    "name": "CPU AMD Ryzen 7 9800X3D",
+    "category": "cpu",
+    "price_vnd": 13490000,
+    "stock": 12,
+    "restock_date": null,
+    "tags": [
+      "vi xử lý",
+      "bộ xử lý"
+    ]
+  },
+  {
+    "sku": "RAM-D5-32G",
+    "name": "RAM Nexus DDR5 32GB (2x16GB) 6000MHz",
+    "category": "ram",
+    "price_vnd": 3190000,
+    "stock": 25,
+    "restock_date": null,
+    "tags": [
+      "bộ nhớ"
+    ]
+  },
+  {
+    "sku": "SSD-N4-1T",
+    "name": "SSD Nexus N4 NVMe 1TB",
+    "category": "ssd",
+    "price_vnd": 2190000,
+    "stock": 40,
+    "restock_date": null,
+    "tags": [
+      "ổ cứng"
+    ]
+  },
+  {
+    "sku": "LAP-G15-5060",
+    "name": "Laptop NexusBook G15 RTX 5060",
+    "category": "laptop",
+    "price_vnd": 31990000,
+    "stock": 4,
+    "restock_date": null,
+    "tags": [
+      "laptop gaming",
+      "máy tính xách tay"
+    ]
+  },
+  {
+    "sku": "LAP-A14",
+    "name": "Laptop NexusBook Air 14",
+    "category": "laptop",
+    "price_vnd": 21990000,
+    "stock": 0,
+    "restock_date": "2027-01-05",
+    "tags": [
+      "laptop văn phòng",
+      "máy tính xách tay"
+    ]
+  },
+  {
+    "sku": "MON-27Q-180",
+    "name": "Màn hình NexusView 27 inch QHD 180Hz",
+    "category": "màn hình",
+    "price_vnd": 6490000,
+    "stock": 9,
+    "restock_date": null,
+    "tags": [
+      "monitor"
+    ]
+  },
+  {
+    "sku": "KB-K87-RED",
+    "name": "Bàn phím cơ Nexus K87 Red Switch",
+    "category": "bàn phím",
+    "price_vnd": 1290000,
+    "stock": 18,
+    "restock_date": null,
+    "tags": [
+      "keyboard",
+      "có dây"
+    ]
+  },
+  {
+    "sku": "KB-K98W-BRN",
+    "name": "Bàn phím cơ không dây Nexus K98W Brown Switch",
+    "category": "bàn phím",
+    "price_vnd": 1890000,
+    "stock": 0,
+    "restock_date": null,
+    "tags": [
+      "keyboard",
+      "wireless"
+    ]
+  },
+  {
+    "sku": "MOU-M5W",
+    "name": "Chuột không dây Nexus M5W",
+    "category": "chuột",
+    "price_vnd": 890000,
+    "stock": 31,
+    "restock_date": null,
+    "tags": [
+      "mouse",
+      "wireless"
+    ]
+  },
+  {
+    "sku": "MOU-M3",
+    "name": "Chuột có dây Nexus M3",
+    "category": "chuột",
+    "price_vnd": 390000,
+    "stock": 2,
+    "restock_date": null,
+    "tags": [
+      "mouse"
+    ]
+  },
+  {
+    "sku": "HS-H7",
+    "name": "Tai nghe gaming Nexus H7 7.1",
+    "category": "tai nghe",
+    "price_vnd": 1490000,
+    "stock": 0,
+    "restock_date": "2026-12-18",
+    "tags": [
+      "headset"
+    ]
+  }
+]
