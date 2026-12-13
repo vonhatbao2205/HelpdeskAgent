@@ -34,7 +34,7 @@ Tin nhắn không thuộc 5 loại trên được gán nhãn `other`.
 | 2 | Schema Pydantic `intent`, `order_id`, `phone` | [`shop/schemas.py`](src/helpdesk/shop/schemas.py), [`shop/classifier.py`](src/helpdesk/shop/classifier.py) | `tests/test_classifier.py` |
 | 3 | 2 Tool đọc trên JSON | [`shop/tools.py`](src/helpdesk/shop/tools.py), [`data/`](data) | `tests/test_tools.py` |
 | 4 | Vòng lặp, ngân sách bước, phát hiện lặp | [`harness/loop.py`](src/helpdesk/harness/loop.py), [`harness/guards.py`](src/helpdesk/harness/guards.py) | `tests/test_loop.py`, `helpdesk demo-stop` |
-| 5 | 3 câu hỏi mẫu | `runs/buoi1.txt` (chưa chạy, đang chờ API của lớp hoạt động lại) | `helpdesk samples` |
+| 5 | 3 câu hỏi mẫu | [`runs/buoi1.txt`](runs/buoi1.txt), chạy với DeepSeek-V4.1-Flash | `helpdesk samples` |
 
 ## Cách chạy
 
