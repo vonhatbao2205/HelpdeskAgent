@@ -7,7 +7,7 @@ from dataclasses import asdict
 from datetime import date
 from pathlib import Path
 
-from .config import DATA_DIR, VAR_DIR
+from .config import DATA_DIR, VAR_DIR, default_budget
 from .harness.guards import Budget, LoopGuard
 from .harness.loop import AgentLoop, RunResult
 from .harness.plugin import Plugin, RunState, Stop, StopReason
@@ -73,7 +73,7 @@ class HelpdeskAgent:
             # Triage gọi model; câu trả lời phải qua AnswerCheck rồi mới được HumanRequired chấp nhận.
             plugins=[
                 LoopGuard(),
-                budget or Budget(),
+                budget or default_budget(),
                 Triage(model, self._handoffs),
                 AnswerCheck(),
                 HumanRequired(),

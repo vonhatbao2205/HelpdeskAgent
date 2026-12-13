@@ -15,7 +15,7 @@ from pathlib import Path
 from typing import TextIO
 
 from .agent import HelpdeskAgent
-from .config import VAR_DIR, ConfigError, model_from_env
+from .config import VAR_DIR, ConfigError, default_budget, model_from_env
 from .harness.guards import Budget
 from .harness.plugin import StopReason
 from .models import ModelClient
@@ -88,7 +88,7 @@ def main(argv: list[str] | None = None) -> int:
 
     try:
         model = model_from_env()
-        budget = Budget(max_steps=options.max_steps)
+        budget = default_budget(options.max_steps)
         if options.command == "samples":
             report = io.StringIO()
             if not run_samples(model, budget, Tee(sys.stdout, report)):

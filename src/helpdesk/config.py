@@ -7,6 +7,7 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 
+from .harness.guards import Budget
 from .models import OpenAICompatModel
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -26,8 +27,21 @@ def model_from_env() -> OpenAICompatModel:
     return OpenAICompatModel(
         api_key=api_key,
         base_url=os.environ.get("HELPDESK_BASE_URL", "https://api-fit.hcmus.edu.vn/v1"),
-        # Qwen-27B: context 64K, output tối đa 4.000 token. Bản Long (256K) chỉ dùng khi tràn context.
+        # Qwen-27B: context 64K, output tối đa 4.000 token.
         model=os.environ.get("HELPDESK_MODEL", "Qwen-27B"),
-        long_model=os.environ.get("HELPDESK_LONG_MODEL", "Qwen-27B-Long"),
+        # Model thay thế khi tràn context. Để trống vì key sinh viên (K2) không được gọi Qwen-27B-Long.
+        long_model=os.environ.get("HELPDESK_LONG_MODEL") or None,
         max_output_tokens=4000,
+    )
+
+
+def default_budget(max_steps: int = 8) -> Budget:
+    """Ngân sách cho MỘT lượt hỏi đáp. Giá danh nghĩa của FIT-AI: $0,40 vào và $1 ra cho 1 triệu token."""
+    return Budget(
+        max_steps=max_steps,
+        max_tokens=60_000,
+        max_seconds=120,
+        max_cost_usd=0.05,
+        input_price=0.40,
+        output_price=1.00,
     )
