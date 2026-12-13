@@ -57,8 +57,8 @@ class RunState:
 
     session: Session
     question: str
-    context: dict[str, Any]
-    usage: Usage
+    context: dict[str, Any] = field(default_factory=dict)  # gửi cho model kèm lời khách
+    usage: Usage = field(default_factory=Usage)
     started: float = field(default_factory=time.monotonic)
     deadline: float | None = None
     step: int = 0
@@ -73,7 +73,7 @@ class Plugin:
     """Kế thừa và ghi đè hàm cần dùng. Trạng thái riêng của plugin phải được xoá trong `on_run_start`."""
 
     def on_run_start(self, run: RunState) -> None:
-        """Đầu mỗi lượt hỏi đáp."""
+        """Đầu mỗi lượt, trước khi lời khách vào lịch sử: đặt lại trạng thái, bổ sung `run.context`."""
 
     def check_stop(self, run: RunState) -> Stop | None:
         """Trước mỗi lần gọi model, tức là sau mỗi vòng: có phải dừng không?"""

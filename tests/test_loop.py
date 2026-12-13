@@ -26,7 +26,6 @@ def agent(registry):
         model = ScriptedModel(turns, repeat_last=repeat_last)
         session = session or Session("t")
         guards = [LoopGuard(), Budget()] if plugins is None else plugins
-        session.start_turn("hỏi")
         return AgentLoop(model, registry, "hệ thống", plugins=guards).run(session, "hỏi"), model, session
 
     return run
@@ -167,9 +166,7 @@ def test_guard_state_does_not_leak_into_the_next_turn(registry):
     guard, session = LoopGuard(), Session("t")
     model = ScriptedModel([*[call(order("NG1001")) for _ in range(4)], say("ok")])
     loop = AgentLoop(model, registry, "s", plugins=[guard, Budget()])
-    session.start_turn("1")
     assert loop.run(session, "1").stop.reason is StopReason.LOOP
-    session.start_turn("2")
     assert loop.run(session, "2").stop.reason is StopReason.COMPLETED
 
 
@@ -193,7 +190,6 @@ def test_interrupted_tool_call_is_closed_before_the_next_turn(registry):
             raise KeyboardInterrupt
 
     session = Session("t")
-    session.start_turn("1")
     with pytest.raises(KeyboardInterrupt):
         loop = AgentLoop(ScriptedModel([call(order("NG1001"))]), registry, "s", plugins=[Interrupt()])
         loop.run(session, "1")

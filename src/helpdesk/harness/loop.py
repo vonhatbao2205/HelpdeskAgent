@@ -13,7 +13,7 @@ import json
 import time
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import asdict, dataclass, replace
-from typing import Any, TypeVar
+from typing import TypeVar
 
 from ..models import ModelClient, ModelError
 from .plugin import CallRecord, Plugin, Retry, RunState, Stop, StopReason
@@ -57,20 +57,16 @@ class AgentLoop:
         self._plugins = plugins
         self._finalizer = finalizer
 
-    def run(
-        self,
-        session: Session,
-        text: str,
-        *,
-        context: dict[str, Any] | None = None,
-        usage: Usage | None = None,
-    ) -> RunResult:
-        """Chạy một lượt hỏi đáp trên turn hiện tại của `session`. `usage` là phần đã tiêu trước vòng lặp."""
-        run = RunState(session, text, context or {}, usage or Usage())
-        session.append("user.message", content=text, context=run.context)
-        for plugin in self._plugins:
-            plugin.on_run_start(run)
+    def run(self, session: Session, text: str) -> RunResult:
+        """Chạy trọn một lượt hỏi đáp, từ lời khách đến câu trả lời."""
+        session.start_turn(text)
+        run = RunState(session, text)
         try:
+            try:
+                for plugin in self._plugins:
+                    plugin.on_run_start(run)
+            finally:
+                session.append("user.message", content=text, context=run.context)
             stop = self._loop(run)
         except ModelError as error:
             stop = Stop(StopReason.STUCK, f"model_{error.kind}", str(error))

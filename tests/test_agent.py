@@ -121,8 +121,10 @@ def test_budget_stop_returns_partial_facts(build, tmp_path):
 
 
 def test_dead_model_is_reported_honestly(build):
-    agent, _ = build(*[ModelError("server_error", "502")] * 2)
+    agent, model = build(ModelError("server_error", "502"))
     result = agent.ask("đơn NG1001 đâu")
+    assert len(model.calls) == 1, "model đã hỏng ở bước phân loại thì không gọi thêm"
+    assert agent.session.messages[0].context["order_id"] == "NG1001"
     assert (result.stop.reason, result.stop.code) == (StopReason.STUCK, "model_server_error")
     assert "chưa tra cứu được" in result.answer
 

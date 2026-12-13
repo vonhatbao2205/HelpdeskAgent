@@ -51,10 +51,8 @@ SCENARIOS: list[tuple[str, tuple, Sequence[Plugin]]] = [
 
 
 def run_scenario(calls: tuple, plugins: Sequence[Plugin]) -> RunResult:
-    session = Session("demo")
-    session.start_turn("Đơn của tôi đâu?")
     loop = AgentLoop(stubborn(*calls), build_registry(ShopStore(DATA_DIR)), "demo", plugins=plugins)
-    return loop.run(session, "Đơn của tôi đâu?")
+    return loop.run(Session("demo"), "Đơn của tôi đâu?")
 
 
 def main() -> None:

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable
 from dataclasses import asdict
 from datetime import date
 from pathlib import Path
@@ -22,6 +22,31 @@ from .shop.store import ShopStore
 from .shop.tools import build_registry
 
 
+class Triage(Plugin):
+    """Tính năng 1 gắn vào đầu mỗi lượt: phân loại lời khách rồi đưa kết quả vào context của lượt đó."""
+
+    def __init__(self, model: ModelClient, handoffs: HandoffQueue) -> None:
+        self._model = model
+        self._handoffs = handoffs
+
+    def on_run_start(self, run: RunState) -> None:
+        triage = classify(self._model, run.question, run.session.messages, deadline=run.deadline)
+        run.usage += triage.usage
+        run.session.append(
+            "classification",
+            **triage.request.model_dump(),
+            source=triage.source,
+            attempts=triage.attempts,
+            problems=triage.problems,
+            usage=asdict(triage.usage),
+        )
+        run.context.update(today=date.today().isoformat(), **triage.request.model_dump(exclude_none=True))
+        if cases := self._handoffs.open_cases(run.session.thread_id):
+            run.context["handoff_cases"] = [{k: c[k] for k in ("id", "intent", "order_id")} for c in cases]
+        if triage.error:
+            raise triage.error  # model đã hỏng sau khi retry; vào vòng lặp chỉ bắt khách chờ thêm
+
+
 class HelpdeskAgent:
     def __init__(
         self,
@@ -30,11 +55,9 @@ class HelpdeskAgent:
         budget: Budget | None = None,
         resume: str | None = None,
         observers: Iterable[Observer] = (),
-        extra_plugins: Sequence[Plugin] = (),
         data_dir: Path = DATA_DIR,
         var_dir: Path = VAR_DIR,
     ) -> None:
-        self._model = model
         self._handoffs = HandoffQueue(var_dir / "handoffs.jsonl")
         sessions = var_dir / "sessions"
         if resume:
@@ -46,28 +69,20 @@ class HelpdeskAgent:
             model,
             build_registry(ShopStore(data_dir)),
             SYSTEM,
-            # Thứ tự có ý nghĩa: LoopGuard nêu nguyên nhân cụ thể hơn Budget, và câu trả lời phải qua
-            # AnswerCheck rồi mới được HumanRequired chấp nhận.
-            plugins=[LoopGuard(), budget or Budget(), AnswerCheck(), HumanRequired(), *extra_plugins],
+            # Thứ tự có ý nghĩa: LoopGuard nêu nguyên nhân cụ thể hơn Budget; Budget đặt deadline trước khi
+            # Triage gọi model; câu trả lời phải qua AnswerCheck rồi mới được HumanRequired chấp nhận.
+            plugins=[
+                LoopGuard(),
+                budget or Budget(),
+                Triage(model, self._handoffs),
+                AnswerCheck(),
+                HumanRequired(),
+            ],
             finalizer=self._finalize,
         )
 
     def ask(self, text: str) -> RunResult:
-        history = list(self.session.messages)
-        self.session.start_turn(text)
-        triage = classify(self._model, text, history)
-        self.session.append(
-            "classification",
-            **triage.request.model_dump(),
-            source=triage.source,
-            attempts=triage.attempts,
-            problems=triage.problems,
-            usage=asdict(triage.usage),
-        )
-        context = {"today": date.today().isoformat(), **triage.request.model_dump(exclude_none=True)}
-        if cases := self._handoffs.open_cases(self.session.thread_id):
-            context["handoff_cases"] = [{k: case[k] for k in ("id", "intent", "order_id")} for case in cases]
-        return self._loop.run(self.session, text, context=context, usage=triage.usage)
+        return self._loop.run(self.session, text)
 
     def _finalize(self, run: RunState, stop: Stop) -> str:
         """Bốn kiểu dừng ngoài "đạt mục tiêu" đều ghi lại ca cho nhân viên rồi mới báo khách."""

@@ -53,6 +53,7 @@ class Classification:
     attempts: int
     usage: Usage = field(default_factory=Usage)
     problems: list[str] = field(default_factory=list)
+    error: ModelError | None = None  # gọi model không được, khác với model trả JSON sai
 
 
 def describe_errors(error: ValidationError) -> str:
@@ -90,7 +91,12 @@ def _rules(text: str) -> CustomerRequest:
 
 
 def classify(
-    model: ModelClient, text: str, history: Sequence[Message] = (), *, max_attempts: int = 3
+    model: ModelClient,
+    text: str,
+    history: Sequence[Message] = (),
+    *,
+    max_attempts: int = 3,
+    deadline: float | None = None,
 ) -> Classification:
     dialog = [m for m in history if m.role != "tool" and m.content][-HISTORY_MESSAGES:]
     lines = [f"{'Khách' if m.role == 'user' else 'Shop'}: {m.content}" for m in dialog]
@@ -101,10 +107,10 @@ def classify(
     usage, problems = Usage(), []
     for attempt in range(1, max_attempts + 1):
         try:
-            reply = model.complete(SYSTEM, messages, response_schema=response_schema())
+            reply = model.complete(SYSTEM, messages, response_schema=response_schema(), deadline=deadline)
         except ModelError as error:
             problems.append(f"{error.kind}: {error}")
-            return Classification(_rules(text), "rules", attempt, usage, problems)
+            return Classification(_rules(text), "rules", attempt, usage, problems, error)
         usage += reply.usage
         try:
             request = CustomerRequest.model_validate_json(_strip_fence(reply.text))
