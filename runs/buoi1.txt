@@ -1,0 +1,43 @@
+Lab Buổi 1 · Helpdesk Agent NexusGear
+Chạy lúc 2026-12-13 23:30:04 · model deepseek-ai/deepseek-v4.1-flash-1017
+
+==================== CÂU 1/3 ====================
+Khách: Đơn NG1001 của mình tới đâu rồi shop? Con chuột trong đơn đó còn hàng không, mình muốn mua thêm 1 con.
+
+  [phân loại]  {"intent": "track_order", "order_id": "NG1001", "phone": null}  (model)
+  [bước 1]     model gọi shop_get_order({"order_id": "NG1001"})
+               → {"ok": true, "order": {"order_id": "NG1001", "status": "shipping", "status_text": "Đang giao", "placed_on": "2026-12-10", "items": [{"sku": "KB-K87-RED", "name": "Bàn phím cơ Nexus K87 Red Switch", "quantity": 1, "unit_price_vnd": 1290000}, {"sku": "MOU-M5W", "name": "Chuột không dây Nexus M5W", "quantity": 1, "unit_price_vnd": 890000}], "total_vnd": 2180000, "payment": "Đã thanh toán", "carrier": "Giao Nhanh 24", "tracking_code": "GN24000101", "expected_delivery": "2026-12-15"}}
+  [bước 2]     model gọi shop_check_inventory({"query": "MOU-M5W"})
+               → {"ok": true, "products": [{"sku": "MOU-M5W", "name": "Chuột không dây Nexus M5W", "price_vnd": 890000, "in_stock": true, "stock": 31}], "total_found": 1, "exact_match": true}
+  [bước 3]     model trả lời, harness đang kiểm
+  [dừng]       completed (answered) · 3 bước · 2 lời gọi Tool · 7260+237 token · $0.0004 · 8.1s
+
+Agent: Đơn NG1001 đang giao, dự kiến tới bạn ngày 15/12/2026, thanh toán đã xong. Chuột không dây Nexus M5W trong đơn hiện còn hàng, giá 890.000đ, tồn 31 chiếc.
+
+
+==================== CÂU 2/3 ====================
+Khách: Shop còn RTX 5070 Ti không, giá bao nhiêu? Nếu hết thì khi nào có lại?
+
+  [phân loại]  {"intent": "check_inventory", "order_id": null, "phone": null}  (model)
+  [bước 1]     model gọi shop_check_inventory({"query": "RTX 5070 Ti"})
+               → {"ok": true, "products": [{"sku": "GPU-5070TI-16G", "name": "Card đồ hoạ Nexus RTX 5070 Ti 16GB", "price_vnd": 26490000, "in_stock": false, "stock": 0, "restock_date": "2026-12-22"}], "total_found": 1, "exact_match": true}
+  [bước 2]     model trả lời, harness đang kiểm
+  [dừng]       completed (answered) · 2 bước · 1 lời gọi Tool · 4797+144 token · $0.0004 · 7.9s
+
+Agent: Chào bạn, mẫu Nexus RTX 5070 Ti 16GB hiện đã hết hàng, giá niêm yết là 26.490.000đ và dự kiến có hàng lại vào 22/12/2026. Bạn muốn mình kiểm tra thêm món nào khác không?
+
+
+==================== CÂU 3/3 ====================
+Khách: Bàn phím trong đơn NG1004 bị liệt phím space, mình muốn hoàn tiền. SĐT đặt hàng 0900000104.
+
+  [phân loại]  {"intent": "return_refund", "order_id": "NG1004", "phone": "0900000104"}  (model)
+  [bước 1]     model gọi shop_get_order({"order_id": "NG1004", "phone": "0900000104"})
+               → {"ok": true, "order": {"order_id": "NG1004", "status": "delivered", "status_text": "Đã giao", "placed_on": "2026-12-03", "items": [{"sku": "KB-K98W-BRN", "name": "Bàn phím cơ không dây Nexus K98W Brown Switch", "quantity": 1, "unit_price_vnd": 1890000}], "total_vnd": 1890000, "payment": "Đã thanh toán", "carrier": "Bưu Chính Xanh", "tracking_code": "BCX7700412", "expected_delivery": "2026-12-08", "delivered_on": "2026-12-07"}}
+  [bước 2]     model trả lời, harness đang kiểm
+  [dừng]       needs_human (human_decision) · 2 bước · 1 lời gọi Tool · 4970+237 token · $0.0002 · 9.8s
+               return_refund cần nhân viên
+
+Agent: Mình đã tra đơn NG1004: bàn phím cơ không dây Nexus K98W Brown Switch, số lượng 1, giá 1.890.000đ, đơn đã giao ngày 07/12/2026. Mình ghi nhận vấn đề phím space bị liệt và yêu cầu hoàn tiền của bạn, nhân viên sẽ xem xét trường hợp này. Mình không có quyền duyệt hoàn tiền nên chưa thể hứa kết quả hay thời hạn cụ thể.
+
+Yêu cầu đã được chuyển cho nhân viên, mã tiếp nhận HO-604847.
+
