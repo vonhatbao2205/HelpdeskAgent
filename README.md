@@ -143,29 +143,6 @@ Thư mục `var/` không được commit vì có thể chứa số điện tho�
 - `var/handoffs.jsonl`: các ca chờ nhân viên.
 - `var/helpdesk.log`: lỗi kỹ thuật kèm stack trace.
 
-## Lấy gì từ các harness có sẵn
-
-Không chép nguyên file nào; thiết kế và thuật toán được viết lại bằng Python. Commit đã đọc và giấy phép ghi trong
-[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
-
-| Nguồn | Phần đã port | Nằm ở |
-|---|---|---|
-| **Pi** | Vòng lặp, streaming, tín hiệu ngắt xuyên mọi tầng, tin nhắn chen ngang (steering), lời gọi nào cũng có kết quả, ước lượng token, nhận diện lỗi tràn context | `harness/loop.py`, `harness/abort.py`, `harness/text.py`, `models/` |
-| **Hermes** | Ngân sách bước, nhắc sắp hết, lời gọi ân hạn, phát hiện lặp, thay kết quả trùng bằng tham chiếu, sửa tên Tool và tham số hỏng, phân loại lỗi, backoff, model dự phòng, phát hiện model sinh lặp | `harness/guards.py`, `harness/tools.py`, `models/` |
-| **DSH** | Mọi thứ là plugin, pipeline Tool nhiều giai đoạn, kết quả có kiểu, chạy song song có trần, duyệt Tool ghi, event log chỉ ghi thêm, fork, đóng lượt bị ngắt, cắt và nén lịch sử | `harness/plugin.py`, `harness/tools.py`, `harness/approval.py`, `harness/session.py`, `harness/context.py` |
-| **Codex** | Thread → turn → item dạng JSONL, cắt giữa kết quả dài, lời nhắc viết bản bàn giao, trần chi phí cả hội thoại | `harness/session.py`, `harness/text.py`, `harness/context.py`, `harness/guards.py` |
-| **OpenAI Agents SDK** | Sinh schema từ type hint, guardrail đầu ra, hàm xử lý khi dừng bất thường | `harness/tools.py`, `shop/checks.py`, `harness/loop.py` |
-
-Chỗ cố ý làm khác:
-
-- Hermes chỉ nhắc khi model lặp rồi để ngân sách lo tiếp; ở đây lần thứ 3 là dừng hẳn, theo đề bài.
-- Hermes có bộ dò chu kỳ nhiều Tool; ở đây tín hiệu "không tiến triển" đã bắt được các chu kỳ đó.
-- Pi in chữ ra màn hình ngay khi model sinh; ở đây chỉ hiện trạng thái, vì câu trả lời phải qua kiểm chứng rồi mới
-  được tới khách.
-
-Không port: Cordis và hot reload, shell, filesystem, sandbox, LSP, git worktree (dành cho coding agent); memory, skill,
-RAG, MCP, subagent (thuộc các buổi sau).
-
 ## Giới hạn đã biết
 
 - Ai có mã đơn đều xem được trạng thái đơn đó. Tool không trả thông tin cá nhân và có chặn dò mã, nhưng chưa xác minh
@@ -175,3 +152,12 @@ RAG, MCP, subagent (thuộc các buổi sau).
 - Số token khi server không báo `usage` là ước lượng. Lời gọi bị ngắt giữa chừng không được tính vào chi phí.
 - Ngân sách token và tiền được xét giữa các bước nên có thể vượt trần trong phạm vi một bước.
 - Tool quá giờ bị bỏ lại chứ không bị giết, vì Python không dừng được thread từ bên ngoài.
+
+## Tham khảo kiến trúc
+
+Agent chạy trên một runtime viết riêng bằng Python cho bài toán chăm sóc khách hàng. Thiết kế của nó học từ năm agent
+harness mã nguồn mở: Pi, Hermes Agent, DeepSeek Harness, Codex và OpenAI Agents SDK.
+
+- [Quyết định thiết kế](docs/architecture/design-decisions.md): vì sao runtime được làm như vậy, đánh đổi gì, phạm vi tới đâu.
+- [Nguồn thiết kế](docs/architecture/harness-references.md): phần nào học từ dự án nào, khác bản gốc ở đâu.
+- [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md): giấy phép và commit đã tham khảo.
