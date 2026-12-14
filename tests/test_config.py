@@ -13,9 +13,21 @@ def clean_environment(monkeypatch, tmp_path):
         monkeypatch.delenv(name, raising=False)
 
 
-def test_provider_with_a_key_is_chosen_automatically(monkeypatch):
+def test_fitai_is_preferred_when_both_keys_are_available(monkeypatch):
     monkeypatch.setenv("API_KEY", "k1")
     assert model_from_env().info.name == "Qwen-27B"
+    monkeypatch.setenv("DEPLOY_API_KEY", "k2")
+    assert model_from_env().info.name == "Qwen-27B"
+
+
+def test_explicit_deploy_overrides_fitai_default(monkeypatch):
+    monkeypatch.setenv("API_KEY", "k1")
+    monkeypatch.setenv("DEPLOY_API_KEY", "k2")
+    monkeypatch.setenv("HELPDESK_PROVIDER", "deploy")
+    assert "deepseek" in model_from_env().info.name
+
+
+def test_deploy_is_chosen_when_only_its_key_is_available(monkeypatch):
     monkeypatch.setenv("DEPLOY_API_KEY", "k2")
     assert "deepseek" in model_from_env().info.name
 

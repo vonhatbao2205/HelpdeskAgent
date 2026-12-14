@@ -31,6 +31,12 @@ class Provider:
 
 
 PROVIDERS = {
+    # https://www.fit.hcmus.edu.vn/llm-services/: giá là giá danh nghĩa dùng để tính hạn mức.
+    "fitai": Provider(
+        "https://api-fit.hcmus.edu.vn/v1",
+        ("FITAI_API_KEY", "API_KEY"),
+        ModelInfo("Qwen-27B", 65_536, 4_000, 0.40, 1.00),
+    ),
     # https://docs.deploy.com. Endpoint -cdn dành cho nơi gọi ở ngoài nước Mỹ.
     "deploy": Provider(
         "https://api-cdn.deploy.com/api/v1",
@@ -39,12 +45,6 @@ PROVIDERS = {
         # Không tắt hẳn suy luận: đo ngày 13/12/2026, với "none" thì 6/48 câu tiếng Việt bị vỡ chữ
         # ("hỗ tr<|endoftext|>"), còn "low" và "high" thì 0/48.
         {"reasoning_effort": "low"},
-    ),
-    # https://www.fit.hcmus.edu.vn/llm-services/: giá là giá danh nghĩa dùng để tính hạn mức.
-    "fitai": Provider(
-        "https://api-fit.hcmus.edu.vn/v1",
-        ("FITAI_API_KEY", "API_KEY"),
-        ModelInfo("Qwen-27B", 65_536, 4_000, 0.40, 1.00),
     ),
 }
 

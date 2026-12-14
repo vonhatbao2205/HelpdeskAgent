@@ -34,7 +34,7 @@ Tin nhắn không thuộc 5 loại trên được gán nhãn `other`.
 | 2 | Schema Pydantic `intent`, `order_id`, `phone` | [`shop/schemas.py`](src/helpdesk/shop/schemas.py), [`shop/classifier.py`](src/helpdesk/shop/classifier.py) | `tests/test_classifier.py` |
 | 3 | 2 Tool đọc trên JSON | [`shop/tools.py`](src/helpdesk/shop/tools.py), [`data/`](data) | `tests/test_tools.py` |
 | 4 | Vòng lặp, ngân sách bước, phát hiện lặp | [`harness/loop.py`](src/helpdesk/harness/loop.py), [`harness/guards.py`](src/helpdesk/harness/guards.py) | `tests/test_loop.py`, `helpdesk demo-stop` |
-| 5 | 3 câu hỏi mẫu | [`runs/buoi1.txt`](runs/buoi1.txt), chạy với DeepSeek-V4.1-Flash | `helpdesk samples` |
+| 5 | 3 câu hỏi mẫu | [`runs/buoi1.txt`](runs/buoi1.txt), chạy với Qwen-27B | `helpdesk samples` |
 
 ## Cách chạy
 
@@ -60,8 +60,9 @@ cp .env.example .env            # rồi điền API_KEY
 Trong lúc chat: nhắn thêm khi Agent đang trả lời thì Agent đọc luôn ở bước kế tiếp; Ctrl-C chỉ dừng câu đang trả lời;
 `/undo`, `/retry`, `/fork`, `/compact` để sửa, hỏi lại, tách nhánh và nén hội thoại.
 
-Có sẵn hai nhà cung cấp LLM: `deploy` (DeepSeek-V4.1-Flash) và `fitai` (Qwen-27B của lớp). Có key nào thì dùng nhà
-cung cấp đó; chọn rõ, khai dự phòng hoặc dùng endpoint khác bằng `HELPDESK_PROVIDER`, xem [`.env.example`](.env.example).
+Mặc định Agent dùng Qwen-27B của lớp (`fitai`) khi có `FITAI_API_KEY` hoặc `API_KEY`. Nếu chỉ có
+`DEPLOY_API_KEY`, Agent dùng DeepSeek-V4.1-Flash (`deploy`). Đặt `HELPDESK_PROVIDER=deploy` để chọn DeepSeek
+hoặc `HELPDESK_PROVIDER=fitai,deploy` để dùng DeepSeek dự phòng cho Qwen. Xem [`.env.example`](.env.example).
 
 ## Kiến trúc
 
